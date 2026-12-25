@@ -1,4 +1,4 @@
-# KAT-AUR Keyfob. Analysis Toolkit
+# KAT-AUR. Keyfob Analysis Toolkit
 Arch Linux packaged "Keyfob Analysis Toolkit"
 
 Packages: kat-bin, kat-gui-bin
