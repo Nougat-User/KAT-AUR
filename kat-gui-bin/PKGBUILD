@@ -1,0 +1,60 @@
+# Maintainer: Nougat-User
+#
+# KAT-GUI (Keyfob Analysis Toolkit GUI) - prebuilt binary from the latest GitHub release.
+
+pkgname=kat-gui-bin
+pkgver=2.2.0
+pkgrel=1
+pkgdesc="Desktop GUI for KAT, the Keyfob Analysis Toolkit: a logic analyzer for car keys, gate remotes and other sub-GHz signals"
+arch=('x86_64' 'aarch64')
+url="https://github.com/KaraZajac/KAT-GUI"
+license=('GPL-3.0-or-later')
+depends=('hackrf' 'gcc-libs' 'systemd-libs')
+makedepends=('curl')
+provides=('kat-gui')
+conflicts=('kat-gui')
+options=(!strip !debug)
+source=()
+sha256sums=()
+
+pkgver() {
+	local latest tag
+
+	latest=$(curl -fsSL --retry 3 -o /dev/null -w '%{url_effective}' \
+		https://github.com/KaraZajac/KAT-GUI/releases/latest) || {
+		echo "error: could not query the latest KAT-GUI release" >&2
+		return 1
+	}
+	tag=${latest##*/}
+	printf '%s\n' "${tag#v}"
+}
+
+build() {
+	local archive="kat-gui-v${pkgver}-${CARCH}-linux.tar.gz"
+	local base="https://github.com/KaraZajac/KAT-GUI/releases/download/v${pkgver}"
+	local expected actual
+
+	cd "$srcdir"
+
+	curl -fL --retry 3 --proto '=https' -o "$archive" "$base/$archive"
+	curl -fL --retry 3 --proto '=https' -o "$archive.sha256" "$base/$archive.sha256"
+
+	expected=$(awk 'NR == 1 { print $1 }' "$archive.sha256")
+	actual=$(sha256sum "$archive" | awk '{ print $1 }')
+	if [[ $actual != "$expected" ]]; then
+		echo "error: SHA-256 mismatch for $archive" >&2
+		echo "  expected: $expected" >&2
+		echo "  actual:   $actual" >&2
+		return 1
+	fi
+
+	tar -xzf "$archive"
+}
+
+package() {
+	local unpacked="$srcdir/kat-gui-v${pkgver}-${CARCH}-linux"
+
+	install -Dm755 "$unpacked/kat-gui" "$pkgdir/usr/bin/kat-gui"
+	install -Dm644 "$unpacked/kat-gui.desktop" "$pkgdir/usr/share/applications/kat-gui.desktop"
+	install -Dm644 "$unpacked/kat-gui.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/kat-gui.svg"
+}

@@ -1,0 +1,58 @@
+# Maintainer: Nougat-User
+#
+# KAT (Keyfob Analysis Toolkit) - prebuilt binary from the latest GitHub release.
+
+pkgname=kat-bin
+pkgver=2.2.0
+pkgrel=1
+pkgdesc="Keyfob Analysis Toolkit"
+arch=('x86_64' 'aarch64')
+url="https://github.com/KaraZajac/KAT"
+license=('GPL-3.0-or-later')
+depends=('hackrf' 'gcc-libs' 'systemd-libs')
+makedepends=('curl')
+provides=('kat')
+conflicts=('kat')
+options=(!strip !debug)
+source=()
+sha256sums=()
+
+pkgver() {
+	local latest tag
+
+	latest=$(curl -fsSL --retry 3 -o /dev/null -w '%{url_effective}' \
+		https://github.com/KaraZajac/KAT/releases/latest) || {
+		echo "error: could not query the latest KAT release" >&2
+		return 1
+	}
+	tag=${latest##*/}
+	printf '%s\n' "${tag#v}"
+}
+
+build() {
+	local archive="kat-v${pkgver}-${CARCH}-linux.tar.gz"
+	local base="https://github.com/KaraZajac/KAT/releases/download/v${pkgver}"
+	local expected actual
+
+	cd "$srcdir"
+
+	curl -fL --retry 3 --proto '=https' -o "$archive" "$base/$archive"
+	curl -fL --retry 3 --proto '=https' -o "$archive.sha256" "$base/$archive.sha256"
+
+	expected=$(awk 'NR == 1 { print $1 }' "$archive.sha256")
+	actual=$(sha256sum "$archive" | awk '{ print $1 }')
+	if [[ $actual != "$expected" ]]; then
+		echo "error: SHA-256 mismatch for $archive" >&2
+		echo "  expected: $expected" >&2
+		echo "  actual:   $actual" >&2
+		return 1
+	fi
+
+	tar -xzf "$archive"
+}
+
+package() {
+	local unpacked="$srcdir/kat-v${pkgver}-${CARCH}-linux"
+
+	install -Dm755 "$unpacked/kat" "$pkgdir/usr/bin/kat"
+}
